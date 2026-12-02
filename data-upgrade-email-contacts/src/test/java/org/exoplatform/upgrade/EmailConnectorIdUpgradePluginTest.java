@@ -17,11 +17,14 @@
 package org.exoplatform.upgrade;
 
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 import java.util.concurrent.ExecutionException;
 
@@ -74,5 +77,14 @@ public class EmailConnectorIdUpgradePluginTest {
     doThrow(new ExecutionException(new IllegalStateException("db down"))).when(plugin).disconnectUsersWithNonCanonicalConnectorId();
 
     assertThrows(UpgradePluginException.class, () -> plugin.processUpgrade("7.3.0", "7.3.1"));
+  }
+
+  @Test
+  public void anInterruptedWaitIsReportedAndLeavesTheThreadInterrupted() throws Exception {
+    doThrow(new InterruptedException()).when(plugin).awaitServerStartup();
+
+    assertThrows(UpgradePluginException.class, () -> plugin.processUpgrade("7.3.0", "7.3.1"));
+    assertTrue(Thread.interrupted());
+    verify(plugin, never()).disconnectUsersWithNonCanonicalConnectorId();
   }
 }
