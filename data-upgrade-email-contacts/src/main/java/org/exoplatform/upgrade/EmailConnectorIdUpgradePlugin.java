@@ -17,6 +17,7 @@
 package org.exoplatform.upgrade;
 
 import org.exoplatform.commons.upgrade.UpgradePluginException;
+import org.exoplatform.commons.upgrade.UpgradePluginExecutionContext;
 import org.exoplatform.commons.upgrade.UpgradeProductPlugin;
 import org.exoplatform.container.ExoContainerContext;
 import org.exoplatform.container.PortalContainer;
@@ -37,7 +38,8 @@ import org.exoplatform.services.log.Log;
  * connector's context, resolved when the plugin runs and after the server has
  * finished starting, as for the contact sort key upgrade of this module. A run
  * that leaves a user connected is reported failed, so the framework does not
- * record it and a later startup selects the users left.
+ * count it, and the next startup runs the plugin again and selects the users
+ * left, whether or not the platform version changed in between.
  */
 public class EmailConnectorIdUpgradePlugin extends UpgradeProductPlugin {
 
@@ -47,6 +49,29 @@ public class EmailConnectorIdUpgradePlugin extends UpgradeProductPlugin {
 
   public EmailConnectorIdUpgradePlugin(InitParams initParams) {
     super(initParams);
+  }
+
+  /**
+   * Runs the plugin until one run completes. The framework counts a run only
+   * when it returns normally, so a run that failed, was interrupted or left a
+   * user connected is attempted again at the next startup. The base gate
+   * refuses a run at the version the plugin's record holds, and that record
+   * holds the running version when the plugin first ran at a startup where the
+   * product group version did not change: the base gate would then refuse the
+   * retry until the platform version changes.
+   *
+   * @param newVersion the running platform version
+   * @param previousGroupVersion the version the product group had before
+   * @param previousUpgradePluginExecution the plugin's record, null before its
+   *          first run
+   * @return true while no run of the plugin has completed
+   */
+  @Override
+  public boolean shouldProceedToUpgrade(String newVersion,
+                                        String previousGroupVersion,
+                                        UpgradePluginExecutionContext previousUpgradePluginExecution) {
+    int executionCount = previousUpgradePluginExecution == null ? 0 : previousUpgradePluginExecution.getExecutionCount();
+    return !isExecuteOnlyOnce() || executionCount == 0;
   }
 
   @Override

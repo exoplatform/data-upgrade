@@ -16,6 +16,7 @@
  */
 package org.exoplatform.upgrade;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doNothing;
@@ -35,6 +36,8 @@ import org.mockito.InOrder;
 import org.mockito.junit.MockitoJUnitRunner;
 
 import org.exoplatform.commons.upgrade.UpgradePluginException;
+import org.exoplatform.commons.upgrade.UpgradePluginExecutionContext;
+import org.exoplatform.commons.upgrade.UpgradeProductPlugin;
 import org.exoplatform.container.xml.InitParams;
 import org.exoplatform.container.xml.ValueParam;
 
@@ -50,6 +53,10 @@ public class EmailConnectorIdUpgradePluginTest {
     groupId.setName("product.group.id");
     groupId.setValue("org.exoplatform.platform");
     initParams.addParameter(groupId);
+    ValueParam executeOnce = new ValueParam();
+    executeOnce.setName(UpgradeProductPlugin.UPGRADE_PLUGIN_EXECUTE_ONCE_PARAMETER);
+    executeOnce.setValue("true");
+    initParams.addParameter(executeOnce);
     plugin = spy(new EmailConnectorIdUpgradePlugin(initParams));
     doNothing().when(plugin).awaitServerStartup();
   }
@@ -77,6 +84,23 @@ public class EmailConnectorIdUpgradePluginTest {
     doThrow(new ExecutionException(new IllegalStateException("db down"))).when(plugin).disconnectUsersWithNonCanonicalConnectorId();
 
     assertThrows(UpgradePluginException.class, () -> plugin.processUpgrade("7.3.0", "7.3.1"));
+  }
+
+  @Test
+  public void theFirstRunProceeds() {
+    assertTrue(plugin.shouldProceedToUpgrade("7.3.1", "0", null));
+  }
+
+  @Test
+  public void aFailedRunIsAttemptedAgainAtTheSameVersion() {
+    // A first run that failed at a startup where the group version did not change:
+    // the record holds the running version and no run completed
+    assertTrue(plugin.shouldProceedToUpgrade("7.3.1", "7.3.1", new UpgradePluginExecutionContext("7.3.1", 0)));
+  }
+
+  @Test
+  public void aCompletedRunIsNotRepeated() {
+    assertFalse(plugin.shouldProceedToUpgrade("7.3.2", "7.3.1", new UpgradePluginExecutionContext("7.3.1", 1)));
   }
 
   @Test
