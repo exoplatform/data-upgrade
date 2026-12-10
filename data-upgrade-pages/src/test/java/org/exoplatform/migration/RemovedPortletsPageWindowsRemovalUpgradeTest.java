@@ -66,6 +66,8 @@ public class RemovedPortletsPageWindowsRemovalUpgradeTest {
     }
     assertEquals("org.exoplatform.platform", valueParams.get("product.group.id"));
     assertEquals("true", valueParams.get("plugin.upgrade.execute.once"));
+    // Synchronous: it saves whole layouts, which must not race a page publication
+    assertEquals("false", valueParams.get("plugin.upgrade.async.execution"));
 
     Map<String, Map<String, String>> removals = new HashMap<>();
     NodeList objectParamNodes = plugin.getElementsByTagName("object-param");
